@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Demo</title>
+<style>body{margin:0;padding:14px;font-family:system-ui,sans-serif;background:#f2f3f5;--primary-text-color:#1c1c1e;--card-background-color:#fff;--primary-color:#0a84ff}body.dark{background:#111;--primary-text-color:#f2f2f2;--card-background-color:#1c1c1e}roborock-app-card{display:block;background:var(--card-background-color);border-radius:16px}</style>
+<div id="host"></div><script type="module" src="../dist/roborock-app-card.js"></script>
+<script type="module">
+// demo.html?do=kind:rooms,room:1&dark : clicks these buttons after loading. For trying the card and for the README pictures.
+import { Robot, sleep } from './mock.js'; const q = new URLSearchParams(location.search); if (q.has('dark')) document.body.className = 'dark'; localStorage.clear();
+const r = await new Robot({ language: q.get('lang') || 'en' }).mount(host); for (const s of (q.get('do') || '').split(',').filter(Boolean)) { const [a, v] = s.split(':'); r.click(a, v); await sleep(a === 'drive' ? 1000 : 50); }
+</script>

@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Card tests</title><style>#host{width:460px}</style><div id="host"></div>
+<script type="module" src="../dist/roborock-app-card.js"></script>
+<script type="module">
+import { Robot, ORIGIN, sleep } from './mock.js';
+const errors = [], say = (m) => console.log(`TEST ${m}`); window.onerror = (m) => { errors.push(m); }; window.onunhandledrejection = (e) => { errors.push(e.reason); };
+const ok = (name, yes, note = '') => say(`${yes ? 'PASS' : 'FAIL'} ${name} ${yes ? '' : note}`);
+const fresh = async (options, config) => { host.replaceChildren(); localStorage.clear(); return new Robot(options).mount(host, config); };
+const pointer = (r, type, x, y, target = r.$('canvas')) => { const b = target.getBoundingClientRect(); target.dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, cancelable: true, clientX: b.left + x * b.width, clientY: b.top + y * b.height })); };
+const down = (r, dir) => r.$(`[data-dir="${dir}"]`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, pointerType: 'touch' })), up = () => window.dispatchEvent(new PointerEvent('pointerup'));
+const moves = (r) => r.log.filter((l) => l[1] === 'app_rc_move'), drive = async (options) => { const r = await fresh(options); r.click('tab', 'more'); r.click('remote'); r.click('drive'); await sleep(1200); return r; };
+try {
+  let r = await fresh();
+  ok('finds dock entities, not another robot', r.card._id('dockWash') === 'switch.j2' && r.card._id('status') === 'sensor.a1'); ok('battery and name', /Demo robot/.test(r.$('.top').textContent) && /87%/.test(r.$('.top').textContent));
+  ok('rooms by name', (r.click('kind', 'rooms'), r.card.shadowRoot.querySelectorAll('[data-a=room]').length === 5)); ok('nothing sent on load', r.log.length === 0);
+  // Tap in the bedroom (room 2): picture crop starts at 36,36 and is 456 x 396.
+  pointer(r, 'click', (60 - 36) / 456, (400 - 36) / 396); ok('tap on the map picks the room', String(r.card._picked) === '2', r.card._picked); r.click('room', '4'); r.click('passes', '2'); r.click('rooms'); await sleep(200);
+  ok('rooms are sent in order', JSON.stringify(r.log[0].slice(0, 3)) === JSON.stringify(['send_command', 'app_segment_clean', [{ segments: [2, 4], repeat: 2 }]]), JSON.stringify(r.log));
+  r = await fresh(); r.click('home'); ok('whole home asks first', !r.has('start')); r.click('home'); await sleep(200); ok('then starts', r.has('start'));
+  r = await fresh(); r.click('option', 'mop'); await sleep(200); ok('mode', r.log[0]?.[3].option === 'mop'); r.click('speed', 'turbo'); await sleep(200); ok('suction', r.log[1]?.[3].fan_speed === 'turbo'); ok('no "custom" choices', !r.$('[data-v=custom]') && !r.$('[data-a=speed][data-v=off]'));
+  for (const turns of [0, 1, 2, 3]) {
+    r = await fresh({}, { rotation: String(turns * 90) }); r.click('kind', 'goto'); let [x, y] = [(400 - 36) / 456, (100 - 36) / 396]; for (let t = 0; t < turns; t++) [x, y] = [1 - y, x];
+    pointer(r, 'click', x, y); r.click('goto'); await sleep(200); const d = r.log[0]?.[3] || {}, X = ORIGIN.x + (400 / 4) * 50, Y = ORIGIN.y - (100 / 4) * 50; ok(`go to: right spot, turned ${turns * 90}`, Math.abs(d.x - X) < 60 && Math.abs(d.y - Y) < 60, JSON.stringify([d, X, Y]));
+  }
+  r = await fresh(); r.click('kind', 'zone'); ok('zone needs a drawing', r.click('zone') === false); r.card._zone = [100, 100, 200, 180]; r.card._render(); r.click('zone'); await sleep(200); let z = r.log[0]?.[3]; ok('zone: corners sorted, right size', z && z.x2 - z.x1 === 1250 && z.y2 - z.y1 === 1000 && z.repeats === 1, JSON.stringify(z));
+  r = new Robot(); r.states['vacuum.demo'].state = 'idle'; host.replaceChildren(); localStorage.clear(); await r.mount(host); r.click('kind', 'goto'); ok('no zones before the map is lined up in the dock', !r.$('[data-a=goto]'));
+  r = await fresh({ rooms: { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'E', 12: 'F' } }); pointer(r, 'click', (60 - 36) / 456, (400 - 36) / 396); ok('rooms sharing a colour are not guessed', r.card._picked.length === 0, r.card._picked);
+  r = await fresh({ rooms: { 1: '<img src=x onerror=alert(1)>' } }); r.click('kind', 'rooms'); ok('names are escaped', !r.$('img'));
+  r = await fresh(); r.status('cleaning', 'segment_cleaning'); ok('running: pause, no new clean', !!r.$('[data-a=pause]') && !r.$('[data-a=home]')); r.status('paused', 'paused'); ok('paused: resume', !!r.$('[data-a=resume]'));
+  r.states['sensor.a2'].state = 'robot_trapped'; r.push(); r.set({ 'sensor.a2': 'robot_trapped' }); ok('error is shown', /Robot trapped/.test(r.$('.warn')?.textContent));
+  r = await fresh(); r.click('tab', 'care'); r.click('press', 'button.h4'); ok('reset asks first', !r.log.length); r.click('press', 'button.h4'); await sleep(200); ok('then resets the filter', r.log[0]?.[3].entity_id === 'button.h4');
+  r = await fresh({ only: ['vacuum.demo', 'sensor.a1'] }); ok('basic robot: no dock tab, still starts', !r.$('[data-v=dock]') && !!r.$('[data-a=home]') && !r.$('canvas')); r.click('tab', 'care'); r.click('tab', 'more');
+  r = await fresh({}, { remote_control: false }); r.click('tab', 'more'); ok('remote control is off unless chosen', !r.$('[data-a=remote]')); r = await fresh({}, { entity: 'vacuum.nothing' }); ok('wrong entity explains itself', !!r.$('.warn'));
+  r = await fresh({ language: 'pt-BR' }); ok('Portuguese', /Limpar/.test(r.$('.tabs').textContent)); r = await fresh({ language: 'fi' }); ok('other languages fall back to English', /Clean/.test(r.$('.tabs').textContent));
+  // Remote control
+  r = await fresh(); r.click('tab', 'more'); r.click('remote'); down(r, 'up'); await sleep(300); ok('driving: nothing before Start', !r.log.length); r = await drive(); down(r, 'up'); await sleep(2000); r.set({ 'sensor.b1': '86' }); await sleep(500);
+  let m = moves(r); ok('driving: repeats while held', m.length >= 5 && m.every((q, i) => q[2][0].velocity === 0.2 && q[2][0].duration <= 900 && q[2][0].seqnum === i + 1) && !!r.$('.held')); let n = m.length; up(); await sleep(50); ok('driving: letting go sends stop', moves(r).length === n + 1 && moves(r).at(-1)[2][0].velocity === 0); await sleep(2500); ok('driving: silent afterwards', moves(r).length === n + 1);
+  down(r, 'left'); await sleep(50); ok('driving: left is positive', moves(r).at(-1)[2][0].omega > 0); window.dispatchEvent(new Event('blur')); await sleep(200); n = moves(r).length; await sleep(1500); ok('driving: losing focus stops', moves(r).length === n);
+  r.lag = 5000; r.log.length = 0; down(r, 'up'); await sleep(4000); ok('driving: slow link, two waiting at most', moves(r).length === 2); up(); await sleep(6000); r.lag = 100; r.broken = true; down(r, 'up'); await sleep(2000); ok('driving: lost link stops', !r.$('.held') && !!r.$('.toast.bad')); r.broken = false; up();
+  r = await drive(); down(r, 'round'); await sleep(4000); ok('driving: turn around ends by itself', !r.$('.held')); r.click('tab', 'clean'); await sleep(600); ok('driving: leaving the tab ends it', r.has('app_rc_end'));
+  r = await drive(); down(r, 'up'); r.card.remove(); await sleep(600); n = r.log.length; ok('driving: leaving the page ends it', r.has('app_rc_end')); await sleep(1500); ok('driving: silent after leaving', r.log.length === n);
+  r = await drive(); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); await sleep(600); ok('driving: locking the phone ends it', r.has('app_rc_end')); Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+  r = await drive(); r.click('dock'); await sleep(1500); ok('driving: ends before going to the dock', r.log.at(-2)?.[1] === 'app_rc_end' && r.log.at(-1)?.[0] === 'return_to_base'); r = await drive(); await sleep(121000); ok('driving: ends after 2 min unused', r.has('app_rc_end'));
+} catch (e) { ok('no exception', false, e.stack); }
+ok('no script errors', !errors.length, errors.join()); say('DONE');
+</script>
