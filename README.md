@@ -3,6 +3,8 @@
 A dashboard card for Home Assistant's [Roborock integration](https://www.home-assistant.io/integrations/roborock/), laid out like a robot vacuum app.
 Choose your vacuum and it finds the rest: no scripts, helpers or entity lists.
 
+Built with local/offline use in mind, and tested with the robot connected through a local server. With a normal Roborock cloud account it is untested, and some features may be missing.
+
 <p><img src="images/clean.png" width="270" alt="Rooms picked on the map"> <img src="images/dock.png" width="270" alt="Dock controls"> <img src="images/care.png" width="270" alt="Maintenance, dark theme"></p>
 
 ![Wide layout](images/wide.png)
