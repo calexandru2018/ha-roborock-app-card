@@ -7,8 +7,6 @@ Choose your vacuum and it finds the rest: no scripts, helpers or entity lists.
 
 ![Wide layout](images/wide.png)
 
-The home in the pictures is made up.
-
 ## What it does
 
 - **Clean:** the whole home, rooms picked on the map or by name, a zone you draw, or send the robot to a spot. Cleaning mode, suction, mop level and passes. Your routines.
@@ -60,4 +58,4 @@ Other models that use the same integration should work, but nobody has confirmed
 
 One file, no build step. `node test/run.mjs` runs the tests in headless Chrome against a pretend robot; `node test/run.mjs --pictures` renews the pictures.
 
-Not affiliated with, or endorsed by, Roborock. MIT licence.
+Vibe-coded with Claude. Not affiliated with, or endorsed by, Roborock. MIT licence.
