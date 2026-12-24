@@ -16,7 +16,7 @@ Built with local/offline use in mind, and tested with the robot connected throug
 - **Care:** what is left of each part, with reset; last clean and totals.
 - **More:** find the robot, volume, do not disturb, and an optional remote control.
 
-It only shows what your robot has. It follows your theme, and uses Home Assistant's own translations for states and options; the card's own words are in English and Portuguese.
+It only shows what your robot has, and follows your theme. See [Languages](#languages) for how it handles your Home Assistant language.
 
 ## Install
 
@@ -34,14 +34,28 @@ entity: vacuum.my_robot
 name: Robot            # optional
 rotation: "90"         # optional: 0, 90, 180 or 270
 remote_control: false  # optional, experimental
+colors:                # optional: override a room's map colour
+  Kitchen: "#d6a24e"   #   key = a room's name (as the Roborock app shows it) or its number; case and accents ignored
+  Bedroom: teal        #   value = hex ("#rgb"/"#rrggbb"), [r,g,b], or a palette name
 ```
 
 ## Good to know
 
 - **Zones and "Go to"** need the robot to have been in its dock once while the card was open. That is when the card lines up the picture with the robot's coordinates.
 - **Settings apply straight away.** Mode, suction and mop level are the robot's current settings, not only for the next clean.
-- **Rooms with the same colour:** the card colours rooms from a palette of ten, so homes with more than ten rooms repeat a colour. Such rooms are picked by name, not on the map.
+- **Room colours:** the card gives each room its own colour and arranges them so that no two **touching** rooms ever share one. Up to ten rooms are all different; past ten, colours start to repeat but only ever between rooms that don't touch — so the map stays readable. Override any room with the `colors:` option above.
 - **Order:** rooms are sent in the order you pick them, but the robot may follow its own.
+
+## Languages
+
+The card picks its language from Home Assistant automatically (`hass.language`) — there is nothing to configure. What you see comes from three places:
+
+- **Your room names** come straight from the robot, i.e. whatever you named each room in the Roborock app — in your language, whatever it is.
+- **Robot states and options** (docked, charging, fan speeds, mop modes…) use **Home Assistant's own translations**, so they appear in your HA language.
+- **Numbers, areas and times** are formatted for your locale.
+- **The card's own words** (tab names, button labels) are translated per language. Currently included: **English** and **Portuguese**. Any other language falls back to **English** for these few words only — everything above is still in your language.
+
+Want another language? The card's words live in one `TEXT` table near the top of `dist/roborock-app-card.js` (about 80 short strings). Copy the `en` block, translate it under your two‑letter code (e.g. `fr`, `de`), and open a pull request — contributions and corrections are welcome.
 
 ### Remote control (experimental)
 

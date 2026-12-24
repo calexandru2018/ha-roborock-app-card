@@ -3,7 +3,7 @@
  * It finds every entity from the vacuum you choose and shows only what the robot offers. No scripts or helpers needed.
  * Not affiliated with Roborock. MIT licence.
  */
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 
 // Words Home Assistant does not provide. States and options are translated by Home Assistant itself (hass.formatEntityState).
 const TEXT = {
@@ -66,6 +66,40 @@ const rgb = (r, g, b) => (r << 16) | (g << 8) | b;
 const ROOM_RGB = [[240, 178, 122], [133, 193, 233], [217, 136, 128], [52, 152, 219], [205, 97, 85], [243, 156, 18], [88, 214, 141], [245, 176, 65], [252, 212, 81], [72, 201, 176], [84, 153, 199], [133, 193, 233], [245, 176, 65], [82, 190, 128], [72, 201, 176], [165, 105, 189]];
 const WALLS = new Set([rgb(93, 109, 126), rgb(100, 196, 254)]), CARPET = rgb(169, 247, 169);
 const PALETTE = [[98, 155, 227], [193, 113, 89], [13, 180, 176], [223, 171, 75], [140, 118, 189], [112, 170, 98], [221, 120, 159], [152, 177, 62], [62, 168, 122], [155, 72, 168]];
+// Give each room a palette colour so that no two touching rooms share one. Builds the adjacency graph from the
+// map pixels, then greedily colours high-degree rooms first: a colour no neighbour uses and, while they last, one
+// not yet used anywhere (so up to ten rooms stay all-distinct); failing that, the one furthest from its neighbours'.
+const pdist = (i, j) => { const a = PALETTE[i], b = PALETTE[j]; return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; };
+function roomColours(m, rooms) {
+  const { w, h, id } = m, ids = rooms.map(([n]) => n), adj = new Map(ids.map((n) => [n, new Set()]));
+  for (let y = 0, n = 0; y < h; y++) for (let k = 0; k < w; k++, n++) {
+    const a = id[n]; if (!a || !adj.has(a)) continue;
+    const b = k + 1 < w ? id[n + 1] : 0, d = y + 1 < h ? id[n + w] : 0;
+    if (b && b !== a && adj.has(b)) { adj.get(a).add(b); adj.get(b).add(a); }
+    if (d && d !== a && adj.has(d)) { adj.get(a).add(d); adj.get(d).add(a); }
+  }
+  const order = [...ids].sort((p, q) => adj.get(q).size - adj.get(p).size), chosen = new Map(), usedGlobal = new Set();
+  for (const n of order) {
+    const nb = new Set([...adj.get(n)].map((o) => chosen.get(o)).filter((x) => x !== undefined));
+    let pick = -1;
+    for (let i = 0; i < PALETTE.length && pick < 0; i++) if (!usedGlobal.has(i) && !nb.has(i)) pick = i;
+    if (pick < 0) { let far = -1; for (let i = 0; i < PALETTE.length; i++) { if (nb.has(i)) continue; let near = Infinity; for (const c of nb) near = Math.min(near, pdist(i, c)); if (near > far) { far = near; pick = i; } } }
+    if (pick < 0) { let far = -1; for (let i = 0; i < PALETTE.length; i++) { let near = Infinity; for (const c of nb) near = Math.min(near, pdist(i, c)); if (near > far) { far = near; pick = i; } } }
+    chosen.set(n, pick); usedGlobal.add(pick);
+  }
+  const cmap = {}; for (const n of ids) cmap[n] = PALETTE[chosen.has(n) ? chosen.get(n) : ids.indexOf(n) % PALETTE.length]; return cmap;
+}
+// `colors:` config override. Key: a room number, or a room's name (as the Roborock app shows it), case/accents ignored.
+// Value: a hex string ("#rgb"/"#rrggbb"), [r,g,b], or a palette name (blue coral teal gold purple green rose olive jade plum).
+const NAMED = { blue: PALETTE[0], coral: PALETTE[1], teal: PALETTE[2], gold: PALETTE[3], purple: PALETTE[4], green: PALETTE[5], rose: PALETTE[6], olive: PALETTE[7], jade: PALETTE[8], plum: PALETTE[9] };
+const hexRGB = (s) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(s).trim()); if (!m) return null; let h = m[1]; if (h.length === 3) h = h.split('').map((x) => x + x).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const toRGB = (v) => (Array.isArray(v) && v.length === 3 && v.every((n) => n >= 0 && n <= 255)) ? v : (NAMED[String(v).trim().toLowerCase()] || hexRGB(v));
+const norm = (s) => String(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function applyOverrides(cmap, rooms, colors) {
+  if (!colors) return cmap; const byName = {}; for (const [n, name] of rooms) byName[norm(name)] = n;
+  for (const key of Object.keys(colors)) { const num = /^\d+$/.test(String(key).trim()) ? +key : byName[norm(key)], c = toRGB(colors[key]); if (num && c) cmap[num] = c; }
+  return cmap;
+}
 
 // Remote control: metres per second forwards, radians per second (positive = left) and the longest one press lasts in ms. Each command lasts STEP ms
 // and is repeated every BEAT ms while the button is held, so the robot stops by itself soon after the last one, also when the connection drops.
@@ -266,6 +300,7 @@ class RoborockAppCard extends HTMLElement {
       m = next;
     }
     if (this._map && (this._map.w !== m.w || this._map.h !== m.h)) this._zone = this._spot = null;
+    m.cmap = applyOverrides(roomColours(m, this._rooms), this._rooms, this._config.colors);
     this._map = m;
   }
   _paint() {
@@ -275,7 +310,7 @@ class RoborockAppCard extends HTMLElement {
       const k = m.kind[n]; if (!k) continue; o[i + 3] = 255;
       if (k === 2) { o[i] = 90; o[i + 1] = 88; o[i + 2] = 88; continue; }
       if (k === 4) { o[i] = m.px[i]; o[i + 1] = m.px[i + 1]; o[i + 2] = m.px[i + 2]; o[i + 3] = m.px[i + 3]; continue; }
-      const c = PALETTE[order.get(m.id[n]) % PALETTE.length], dim = pick && !this._picked.includes(m.id[n]) ? 0.45 : 1; for (let j = 0; j < 3; j++) o[i + j] = (c[j] - (k === 3 ? 44 : 0)) * dim;
+      const c = (m.cmap && m.cmap[m.id[n]]) || PALETTE[order.get(m.id[n]) % PALETTE.length], dim = pick && !this._picked.includes(m.id[n]) ? 0.45 : 1; for (let j = 0; j < 3; j++) o[i + j] = (c[j] - (k === 3 ? 44 : 0)) * dim;
     }
     x.putImageData(im, 0, 0);
     const shown = cv.clientWidth || m.w, unit = m.w / shown, f = 12 * unit; this._labels = [];
