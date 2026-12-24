@@ -43,7 +43,7 @@ colors:                # optional: override a room's map colour
 
 - **Zones and "Go to"** need the robot to have been in its dock once while the card was open. That is when the card lines up the picture with the robot's coordinates.
 - **Settings apply straight away.** Mode, suction and mop level are the robot's current settings, not only for the next clean.
-- **Room colours:** the card gives each room its own colour and arranges them so that no two **touching** rooms ever share one. Up to ten rooms are all different; past ten, colours start to repeat but only ever between rooms that don't touch — so the map stays readable. Override any room with the `colors:` option above.
+- **Room colours:** the card gives each room its own colour and arranges them so that no two **touching** rooms ever share one. Up to ten rooms are all different; past ten, colours start to repeat but only ever between rooms that don't touch — so the map stays readable. To recolour a room, open the **More** tab and use the colour picker next to each room — the map updates as you choose, and your picks are saved on that device. For a colour that is the same on every device, use the `colors:` option above instead (the picker, when set, wins over it).
 - **Order:** rooms are sent in the order you pick them, but the robot may follow its own.
 
 ## Languages

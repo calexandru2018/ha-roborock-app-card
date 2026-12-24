@@ -3,7 +3,7 @@
  * It finds every entity from the vacuum you choose and shows only what the robot offers. No scripts or helpers needed.
  * Not affiliated with Roborock. MIT licence.
  */
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 
 // Russian picks one of three noun forms after a number (1, 2–4, 5+).
 const ruPl = (n, a, b, c) => { const d = n % 10, e = n % 100; return d === 1 && e !== 11 ? a : d >= 2 && d <= 4 && (e < 12 || e > 14) ? b : c; };
@@ -232,6 +232,10 @@ function applyOverrides(cmap, rooms, colors) {
   for (const key of Object.keys(colors)) { const num = /^\d+$/.test(String(key).trim()) ? +key : byName[norm(key)], c = toRGB(colors[key]); if (num && c) cmap[num] = c; }
   return cmap;
 }
+const toHex = (c) => '#' + c.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+// Words for the in-card colour picker (More tab), kept apart from TEXT; falls back to English.
+const COL = { en: { t: 'Map colours', r: 'Reset colours' }, pt: { t: 'Cores do mapa', r: 'Repor cores' }, fr: { t: 'Couleurs de la carte', r: 'Réinitialiser les couleurs' }, es: { t: 'Colores del mapa', r: 'Restablecer colores' }, de: { t: 'Kartenfarben', r: 'Farben zurücksetzen' }, nb: { t: 'Kartfarger', r: 'Nullstill farger' }, sv: { t: 'Kartfärger', r: 'Återställ färger' }, da: { t: 'Kortfarver', r: 'Nulstil farver' }, ru: { t: 'Цвета карты', r: 'Сбросить цвета' }, ja: { t: 'マップの色', r: '色をリセット' } };
+COL.no = COL.nn = COL.nb;
 
 // Remote control: metres per second forwards, radians per second (positive = left) and the longest one press lasts in ms. Each command lasts STEP ms
 // and is repeated every BEAT ms while the button is held, so the robot stops by itself soon after the last one, also when the connection drops.
@@ -283,6 +287,7 @@ button:focus-visible,input:focus-visible,.wheel g:focus-visible .pad{outline:2px
 .row{display:flex;align-items:center;gap:12px;min-height:50px;width:100%;font-size:14.5px;text-align:left}.row+.row{border-top:1px solid var(--line)}.row>span{flex:1;min-width:0}.row:has(.bar){padding:10px 0}.row .bar{margin:6px 0 4px}.row small{display:block;font-size:12.5px;opacity:.7}.row em{font-style:normal;font-size:13px;opacity:.8}.row.bad em{color:var(--bad);opacity:1}.box.rows{padding:0 14px}
 .sw{flex:none;width:50px;height:30px;border-radius:15px;background:color-mix(in srgb,var(--primary-text-color) 25%,transparent);position:relative}.sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}.sw.on{background:var(--on)}.sw.on::after{left:22px}
 .big{width:40px;height:30px;opacity:.75}.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nums div{background:var(--soft);border-radius:12px;padding:12px;font-size:12.5px}.nums b{display:block;font-size:22px;font-weight:600}
+.crow input[type=color]{flex:none;width:46px;height:30px;padding:0;border:none;border-radius:8px;background:none;cursor:pointer}.crow input[type=color]::-webkit-color-swatch{border:none;border-radius:8px}.crow input[type=color]::-webkit-color-swatch-wrapper{padding:0}.crow input[type=color]::-moz-color-swatch{border:none;border-radius:8px}.colreset{justify-content:center;color:var(--on);font-weight:600}
 input[type=range]{width:100%;height:32px;accent-color:var(--on);margin:0}
 .wheel{display:block;width:min(100%,300px);height:auto;margin:6px auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.wheel g{cursor:pointer;outline:none}.pad{fill:color-mix(in srgb,var(--primary-text-color) 14%,transparent)}.held .pad{fill:var(--on)}.wheel.dis{opacity:.35}.wheel.dis g{cursor:default}
 .toast{position:sticky;bottom:16px;height:0;z-index:2;pointer-events:none}.toast span{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:100%;padding:10px 16px;border-radius:20px;background:var(--primary-text-color);color:var(--card-background-color,#fff);font-size:13.5px;text-align:center}.toast.bad span{background:var(--bad);color:#fff}
@@ -313,11 +318,16 @@ class RoborockAppCard extends HTMLElement {
     Object.assign(this, { _tab: 'clean', _kind: 'home', _picked: [], _zone: null, _spot: null, _passes: 1, _remote: false, _maps: null, _base: null, _map: null, _url: null, _found: null, _sig: null });
     let kept = {}; try { kept = JSON.parse(localStorage.getItem(this._store) || '{}'); } catch { /* private mode */ }
     this._turns = kept.turns ?? (Number(config.rotation) || 0) / 90; this._origin = kept.origin || null;
+    this._colors = kept.colors && typeof kept.colors === 'object' ? kept.colors : {}; // per-device room colour picks
     if (!this.shadowRoot) this._setUp();
     if (this._hass) this.hass = this._hass;
   }
   get _store() { return `roborock-app-card:${this._config.entity}`; }
-  _keep() { try { localStorage.setItem(this._store, JSON.stringify({ turns: this._turns, origin: this._origin })); } catch { /* private mode */ } }
+  _keep() { try { localStorage.setItem(this._store, JSON.stringify({ turns: this._turns, origin: this._origin, colors: this._colors })); } catch { /* private mode */ } }
+  // Map-colour picker. Live preview recolours only the canvas (no DOM rebuild, so the open picker stays put); commit saves.
+  _pickColor(room, hex) { const c = toRGB(hex); if (!c || !room) return; this._colors[room] = hex; if (this._map?.cmap) { this._map.cmap[room] = c; this._paint(); } }
+  _saveColor(room, hex) { this._pickColor(room, hex); this._keep(); this.shadowRoot?.querySelector('button[data-a="colreset"]')?.removeAttribute('disabled'); }
+  _resetColors() { this._colors = {}; this._keep(); this._turn(); this._render(); }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
@@ -325,8 +335,9 @@ class RoborockAppCard extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' }), driving = (e) => e.target.closest?.('[data-dir]');
     root.addEventListener('click', (e) => this._click(e));
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) root.addEventListener(ev, (e) => { if (e.target.tagName === 'CANVAS') this._draw(ev, e); });
-    root.addEventListener('input', (e) => { if (e.target.type === 'range') { this._drag = true; root.querySelector('.vol').textContent = e.target.value; } });
-    root.addEventListener('change', (e) => { if (e.target.type === 'range') { this._drag = false; this._call('number', 'set_value', { entity_id: this._id('volume'), value: Number(e.target.value) }); } });
+    root.addEventListener('input', (e) => { if (e.target.type === 'range') { this._drag = true; root.querySelector('.vol').textContent = e.target.value; } else if (e.target.type === 'color') { this._pick = true; this._pickColor(Number(e.target.dataset.room), e.target.value); } });
+    root.addEventListener('change', (e) => { if (e.target.type === 'range') { this._drag = false; this._call('number', 'set_value', { entity_id: this._id('volume'), value: Number(e.target.value) }); } else if (e.target.type === 'color') this._saveColor(Number(e.target.dataset.room), e.target.value); });
+    root.addEventListener('focusout', (e) => { if (e.target.type === 'color') { this._pick = false; if (this._late) { this._late = false; this._render(); } } });
     root.addEventListener('pointerdown', (e) => { const g = driving(e); if (g && (e.pointerType !== 'mouse' || e.button === 0)) { e.preventDefault(); this._press(g.dataset.dir); } });
     root.addEventListener('keydown', (e) => { const g = driving(e); if (g && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) this._press(g.dataset.dir); } });
     root.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.wheel')) e.preventDefault(); });
@@ -354,7 +365,7 @@ class RoborockAppCard extends HTMLElement {
     }
     if (this._found && !this._maps && !this._asking && !OFFLINE.includes(this._state())) this._askMaps();
     const sig = [hass.language, ...(this._found?.watch || []).map((e) => `${hass.states[e]?.state}`), hass.states[this._config.entity]?.attributes.fan_speed].join('|');
-    if (sig !== this._sig && !this._drag) { this._sig = sig; this._render(); }
+    if (sig !== this._sig && !this._drag && !this._pick) { this._sig = sig; this._render(); } else if (sig !== this._sig) { this._sig = sig; if (this._pick) this._late = true; }
   }
   // The vacuum's own device and its dock, a second device whose identifier is the vacuum's plus "_dock".
   _find() {
@@ -433,6 +444,7 @@ class RoborockAppCard extends HTMLElement {
     }
     if (this._map && (this._map.w !== m.w || this._map.h !== m.h)) this._zone = this._spot = null;
     m.cmap = applyOverrides(roomColours(m, this._rooms), this._rooms, this._config.colors);
+    for (const n in this._colors) { const c = toRGB(this._colors[n]); if (c) m.cmap[n] = c; } // per-device picks win
     this._map = m;
   }
   _paint() {
@@ -519,6 +531,7 @@ class RoborockAppCard extends HTMLElement {
       dock: () => this._driveEnd().then(() => this._call('vacuum', 'return_to_base', me)), spot: () => this._driveEnd().then(() => this._call('vacuum', 'clean_spot', me)),
       remote: () => { this._remote = !this._remote; if (!this._remote) this._driveEnd(); this._render(); },
       drive: () => this._driveStart(), driveEnd: () => this._driveEnd(),
+      colreset: () => this._resetColors(),
     }[a]; run?.();
   }
 
@@ -606,7 +619,9 @@ class RoborockAppCard extends HTMLElement {
     };
     const more = () => {
       if (this._remote) return `<div><button class="mini rot" style="margin:0" data-a="remote">${ICON.back}${t.remote}</button></div>${remote()}`; const vol = this._num('volume'), flips = flip('dnd') + flip('offPeak');
-      return `<div class="box rows">${this._config.remote_control ? `<button class="row" data-a="remote" ${dead || active ? 'disabled' : ''}>${ICON.remote}<span>${t.remote}</span>${ICON.next}</button>` : ''}<button class="row" data-a="locate" ${dead}>${ICON.locate}<span>${t.locate}</span></button></div>${vol !== null ? `<div class="box"><div class="lab">${t.volume} <b class="vol">${vol}</b></div><input type="range" min="0" max="100" value="${vol}" aria-label="${t.volume}" ${dead}></div>` : ''}${flips ? `<div class="box rows">${flips}</div>` : ''}`;
+      const lc = (this._hass?.language || 'en').slice(0, 2), ct = COL[lc] || COL.en, rooms = this._map?.cmap ? this._rooms : [];
+      const colbox = rooms.length ? `<div class="lab">${ct.t}</div><div class="box rows">${rooms.map(([n, name]) => `<label class="row crow"><span>${esc(name)}</span><input type="color" data-room="${n}" value="${toHex(this._map.cmap[n] || PALETTE[0])}" aria-label="${esc(name)}"></label>`).join('')}<button class="row colreset" data-a="colreset" ${Object.keys(this._colors).length ? '' : 'disabled'}><span>${ct.r}</span></button></div>` : '';
+      return `<div class="box rows">${this._config.remote_control ? `<button class="row" data-a="remote" ${dead || active ? 'disabled' : ''}>${ICON.remote}<span>${t.remote}</span>${ICON.next}</button>` : ''}<button class="row" data-a="locate" ${dead}>${ICON.locate}<span>${t.locate}</span></button></div>${vol !== null ? `<div class="box"><div class="lab">${t.volume} <b class="vol">${vol}</b></div><input type="range" min="0" max="100" value="${vol}" aria-label="${t.volume}" ${dead}></div>` : ''}${flips ? `<div class="box rows">${flips}</div>` : ''}${colbox}`;
     };
     const tabs = ['clean', ...(['dockEmpty', 'dockWash', 'dockDry', 'cleanTank', 'dirtyTank'].some((k) => this._id(k)) ? ['dock'] : []), 'care', 'more'], tab = tabs.includes(this._tab) ? this._tab : 'clean', bat = parseFloat(this._hass.states[f.battery]?.state);
     const errs = ['error', 'dockError'].filter((k) => !NONE.includes(this._s(k)) && !['none', 'ok'].includes(this._s(k))).map((k) => esc(this._say(this._id(k)))), bits = [];
