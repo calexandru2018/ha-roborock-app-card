@@ -3,9 +3,12 @@
  * It finds every entity from the vacuum you choose and shows only what the robot offers. No scripts or helpers needed.
  * Not affiliated with Roborock. MIT licence.
  */
-const VERSION = '0.1.0';
+const VERSION = '0.1.4';
 
+// Russian picks one of three noun forms after a number (1, 2–4, 5+).
+const ruPl = (n, a, b, c) => { const d = n % 10, e = n % 100; return d === 1 && e !== 11 ? a : d >= 2 && d <= 4 && (e < 12 || e > 14) ? b : c; };
 // Words Home Assistant does not provide. States and options are translated by Home Assistant itself (hass.formatEntityState).
+// The card's language follows Home Assistant (hass.language); any language not here falls back to English.
 const TEXT = {
   en: {
     tabs: { clean: 'Clean', dock: 'Dock', care: 'Care', more: 'More' },
@@ -39,7 +42,136 @@ const TEXT = {
     sent: 'Enviado ao robô', failed: 'O robô não aceitou', notFound: 'Escolha um aspirador da integração Roborock.', offline: 'Sem ligação',
     form: { entity: 'Aspirador', name: 'Nome', rotation: 'Rotação do mapa', remote_control: 'Comando (experimental)' }, formHelp: { remote_control: 'Conduzir o robô à mão. Testado apenas num modelo. Fique junto do robô.' },
   },
+  fr: {
+    tabs: { clean: 'Nettoyer', dock: 'Base', care: 'Entretien', more: 'Plus' },
+    modes: { home: 'Toute la maison', rooms: 'Pièces', zone: 'Zone', goto: 'Aller à' },
+    mode: 'Mode de nettoyage', suction: 'Aspiration', water: 'Niveau de serpillière', passes: 'Passages', routines: 'Routines',
+    startHome: 'Nettoyer toute la maison', startRooms: (n) => `Nettoyer ${n} pièce${n > 1 ? 's' : ''}`, pickRooms: 'Choisissez les pièces à nettoyer', startZone: 'Nettoyer cette zone',
+    drawZone: 'Dessinez un rectangle sur la carte', smallZone: 'Dessinez un rectangle plus grand', startGoto: 'Aller à cet endroit', pickSpot: 'Touchez un endroit sur la carte',
+    pause: 'Pause', resume: 'Reprendre', stop: 'Arrêter', toDock: 'Retour à la base', confirm: 'Touchez encore pour confirmer', rotate: 'Pivoter', noMap: 'Aucune carte disponible', loading: 'Chargement de la carte…',
+    busy: 'Vous pourrez lancer un autre nettoyage une fois celui-ci terminé.', needDock: 'Le robot doit être sur sa base.', calibrate: 'Envoyez le robot à sa base une fois, pour que la carte puisse s’aligner.',
+    dockEmpty: 'Vider le bac', dockWash: 'Laver la serpillière', dockDry: 'Sécher la serpillière', left: (t) => `${t} restant`, clean: 'Réservoir d’eau propre', dirty: 'Réservoir d’eau sale', ok: 'OK', cleanBad: 'Vide ou absent', dirtyBad: 'Plein ou absent',
+    parts: { main: 'Brosse principale', side: 'Brosse latérale', filter: 'Filtre', sensors: 'Capteurs', strainer: 'Filtre de la base' }, hoursLeft: (h) => `Environ ${h} h restantes`, usesLeft: (h) => `Environ ${h} utilisations restantes`, due: 'À faire maintenant', reset: 'Réinitialiser',
+    lastTime: 'Durée du dernier nettoyage', lastArea: 'Surface du dernier nettoyage', total: 'Total', cleans: (n) => `${n} nettoyages`,
+    locate: 'Localiser le robot', volume: 'Volume', remote: 'Télécommande', remoteEye: 'Pour éviter tout dommage, gardez le robot à l’œil.', drive: 'Commencer à conduire', driveEnd: 'Arrêter de conduire', driveWait: 'Préparation…', driveHold: 'Maintenez un bouton pour avancer. Relâchez pour arrêter.',
+    driveOut: 'Le robot quitte la base tout seul.', driveDry: 'Cela interrompt le séchage de la serpillière.', driveNo: 'Non disponible pour le moment.', spot: 'Nettoyage localisé', dir: { up: 'Avancer', left: 'Tourner à gauche', right: 'Tourner à droite', round: 'Faire demi-tour' },
+    sent: 'Envoyé au robot', failed: 'Le robot ne l’a pas accepté', notFound: 'Choisissez un aspirateur de l’intégration Roborock.', offline: 'Injoignable',
+    form: { entity: 'Aspirateur', name: 'Nom', rotation: 'Rotation de la carte', remote_control: 'Télécommande (expérimental)' }, formHelp: { remote_control: 'Conduire le robot à la main. Testé sur un seul modèle. Restez près du robot.' },
+  },
+  es: {
+    tabs: { clean: 'Limpiar', dock: 'Base', care: 'Mantenimiento', more: 'Más' },
+    modes: { home: 'Toda la casa', rooms: 'Habitaciones', zone: 'Zona', goto: 'Ir a' },
+    mode: 'Modo de limpieza', suction: 'Succión', water: 'Nivel de fregado', passes: 'Pasadas', routines: 'Rutinas',
+    startHome: 'Limpiar toda la casa', startRooms: (n) => `Limpiar ${n} ${n > 1 ? 'habitaciones' : 'habitación'}`, pickRooms: 'Elige las habitaciones a limpiar', startZone: 'Limpiar esta zona',
+    drawZone: 'Dibuja un rectángulo en el mapa', smallZone: 'Dibuja un rectángulo más grande', startGoto: 'Ir a este punto', pickSpot: 'Toca un punto del mapa',
+    pause: 'Pausa', resume: 'Reanudar', stop: 'Detener', toDock: 'Volver a la base', confirm: 'Toca otra vez para confirmar', rotate: 'Girar', noMap: 'Mapa no disponible', loading: 'Cargando el mapa…',
+    busy: 'Podrás iniciar otra limpieza cuando esta termine.', needDock: 'El robot debe estar en su base.', calibrate: 'Envía el robot a su base una vez, para que la tarjeta alinee el mapa.',
+    dockEmpty: 'Vaciar depósito', dockWash: 'Lavar mopa', dockDry: 'Secar mopa', left: (t) => `Queda ${t}`, clean: 'Depósito de agua limpia', dirty: 'Depósito de agua sucia', ok: 'OK', cleanBad: 'Vacío o ausente', dirtyBad: 'Lleno o ausente',
+    parts: { main: 'Cepillo principal', side: 'Cepillo lateral', filter: 'Filtro', sensors: 'Sensores', strainer: 'Filtro de la base' }, hoursLeft: (h) => `Quedan unas ${h} h`, usesLeft: (h) => `Quedan unos ${h} usos`, due: 'Toca ya', reset: 'Restablecer',
+    lastTime: 'Duración de la última limpieza', lastArea: 'Área de la última limpieza', total: 'Total', cleans: (n) => `${n} limpiezas`,
+    locate: 'Encontrar el robot', volume: 'Volumen', remote: 'Mando', remoteEye: 'Para evitar daños, no pierdas de vista el robot.', drive: 'Empezar a conducir', driveEnd: 'Dejar de conducir', driveWait: 'Preparando…', driveHold: 'Mantén pulsado un botón para mover. Suelta para parar.',
+    driveOut: 'El robot sale de la base solo.', driveDry: 'Esto detiene el secado de la mopa.', driveNo: 'No disponible ahora mismo.', spot: 'Limpieza localizada', dir: { up: 'Avanzar', left: 'Girar a la izquierda', right: 'Girar a la derecha', round: 'Dar la vuelta' },
+    sent: 'Enviado al robot', failed: 'El robot no lo aceptó', notFound: 'Elige un aspirador de la integración Roborock.', offline: 'Sin conexión',
+    form: { entity: 'Aspirador', name: 'Nombre', rotation: 'Rotación del mapa', remote_control: 'Mando (experimental)' }, formHelp: { remote_control: 'Conducir el robot a mano. Probado en un solo modelo. Quédate junto al robot.' },
+  },
+  de: {
+    tabs: { clean: 'Reinigen', dock: 'Station', care: 'Wartung', more: 'Mehr' },
+    modes: { home: 'Ganze Wohnung', rooms: 'Räume', zone: 'Zone', goto: 'Gehe zu' },
+    mode: 'Reinigungsmodus', suction: 'Saugkraft', water: 'Wischstufe', passes: 'Durchgänge', routines: 'Routinen',
+    startHome: 'Ganze Wohnung reinigen', startRooms: (n) => `${n} ${n > 1 ? 'Räume' : 'Raum'} reinigen`, pickRooms: 'Räume zum Reinigen wählen', startZone: 'Diese Zone reinigen',
+    drawZone: 'Zeichne ein Rechteck auf die Karte', smallZone: 'Zeichne ein größeres Rechteck', startGoto: 'Zu dieser Stelle fahren', pickSpot: 'Tippe auf eine Stelle der Karte',
+    pause: 'Pause', resume: 'Fortsetzen', stop: 'Stopp', toDock: 'Zur Station', confirm: 'Zum Bestätigen nochmal tippen', rotate: 'Drehen', noMap: 'Keine Karte verfügbar', loading: 'Karte wird geladen…',
+    busy: 'Du kannst eine weitere Reinigung starten, wenn diese fertig ist.', needDock: 'Der Roboter muss in seiner Station sein.', calibrate: 'Schicke den Roboter einmal zu seiner Station, damit die Karte ausgerichtet wird.',
+    dockEmpty: 'Behälter leeren', dockWash: 'Wischmopp waschen', dockDry: 'Wischmopp trocknen', left: (t) => `noch ${t}`, clean: 'Frischwassertank', dirty: 'Schmutzwassertank', ok: 'OK', cleanBad: 'Leer oder fehlt', dirtyBad: 'Voll oder fehlt',
+    parts: { main: 'Hauptbürste', side: 'Seitenbürste', filter: 'Filter', sensors: 'Sensoren', strainer: 'Sieb der Station' }, hoursLeft: (h) => `noch etwa ${h} h`, usesLeft: (h) => `noch etwa ${h} Einsätze`, due: 'Jetzt fällig', reset: 'Zurücksetzen',
+    lastTime: 'Dauer der letzten Reinigung', lastArea: 'Fläche der letzten Reinigung', total: 'Gesamt', cleans: (n) => `${n} Reinigungen`,
+    locate: 'Roboter finden', volume: 'Lautstärke', remote: 'Fernsteuerung', remoteEye: 'Um Schäden zu vermeiden, behalte den Roboter im Auge.', drive: 'Steuern starten', driveEnd: 'Steuern beenden', driveWait: 'Wird vorbereitet…', driveHold: 'Halte eine Taste zum Fahren. Loslassen zum Stoppen.',
+    driveOut: 'Der Roboter verlässt die Station von selbst.', driveDry: 'Das stoppt die Mopp-Trocknung.', driveNo: 'Gerade nicht verfügbar.', spot: 'Punktreinigung', dir: { up: 'Vorwärts', left: 'Links drehen', right: 'Rechts drehen', round: 'Umdrehen' },
+    sent: 'An den Roboter gesendet', failed: 'Der Roboter hat es nicht angenommen', notFound: 'Wähle einen Sauger aus der Roborock-Integration.', offline: 'Nicht erreichbar',
+    form: { entity: 'Sauger', name: 'Name', rotation: 'Kartendrehung', remote_control: 'Fernsteuerung (experimentell)' }, formHelp: { remote_control: 'Den Roboter von Hand steuern. Nur an einem Modell getestet. Bleib neben dem Roboter.' },
+  },
+  nb: {
+    tabs: { clean: 'Rengjør', dock: 'Stasjon', care: 'Vedlikehold', more: 'Mer' },
+    modes: { home: 'Hele hjemmet', rooms: 'Rom', zone: 'Sone', goto: 'Gå til' },
+    mode: 'Rengjøringsmodus', suction: 'Sugekraft', water: 'Moppenivå', passes: 'Antall ganger', routines: 'Rutiner',
+    startHome: 'Rengjør hele hjemmet', startRooms: (n) => `Rengjør ${n} rom`, pickRooms: 'Velg rommene som skal rengjøres', startZone: 'Rengjør denne sonen',
+    drawZone: 'Tegn et rektangel på kartet', smallZone: 'Tegn et større rektangel', startGoto: 'Gå til dette stedet', pickSpot: 'Trykk på et sted på kartet',
+    pause: 'Pause', resume: 'Fortsett', stop: 'Stopp', toDock: 'Tilbake til stasjonen', confirm: 'Trykk igjen for å bekrefte', rotate: 'Roter', noMap: 'Ingen kart tilgjengelig', loading: 'Laster kartet…',
+    busy: 'Du kan starte en ny rengjøring når denne er ferdig.', needDock: 'Roboten må stå i stasjonen.', calibrate: 'Send roboten til stasjonen én gang, så kortet kan justere kartet.',
+    dockEmpty: 'Tøm beholderen', dockWash: 'Vask moppen', dockDry: 'Tørk moppen', left: (t) => `${t} igjen`, clean: 'Rentvannstank', dirty: 'Skittenvannstank', ok: 'OK', cleanBad: 'Tom eller mangler', dirtyBad: 'Full eller mangler',
+    parts: { main: 'Hovedbørste', side: 'Sidebørste', filter: 'Filter', sensors: 'Sensorer', strainer: 'Sil i stasjonen' }, hoursLeft: (h) => `Omtrent ${h} t igjen`, usesLeft: (h) => `Omtrent ${h} bruk igjen`, due: 'På tide nå', reset: 'Nullstill',
+    lastTime: 'Varighet på siste rengjøring', lastArea: 'Areal på siste rengjøring', total: 'Totalt', cleans: (n) => `${n} rengjøringer`,
+    locate: 'Finn roboten', volume: 'Volum', remote: 'Fjernstyring', remoteEye: 'For å unngå skader, hold øye med roboten.', drive: 'Start kjøring', driveEnd: 'Stopp kjøring', driveWait: 'Gjør klar…', driveHold: 'Hold en knapp for å kjøre. Slipp for å stoppe.',
+    driveOut: 'Roboten kjører ut av stasjonen selv.', driveDry: 'Dette stopper tørkingen av moppen.', driveNo: 'Ikke tilgjengelig akkurat nå.', spot: 'Punktrengjøring', dir: { up: 'Framover', left: 'Sving til venstre', right: 'Sving til høyre', round: 'Snu' },
+    sent: 'Sendt til roboten', failed: 'Roboten godtok det ikke', notFound: 'Velg en støvsuger fra Roborock-integrasjonen.', offline: 'Ikke tilgjengelig',
+    form: { entity: 'Støvsuger', name: 'Navn', rotation: 'Kartrotasjon', remote_control: 'Fjernstyring (eksperimentell)' }, formHelp: { remote_control: 'Kjør roboten for hånd. Testet på kun én modell. Hold deg ved roboten.' },
+  },
+  sv: {
+    tabs: { clean: 'Städa', dock: 'Docka', care: 'Underhåll', more: 'Mer' },
+    modes: { home: 'Hela hemmet', rooms: 'Rum', zone: 'Zon', goto: 'Gå till' },
+    mode: 'Städläge', suction: 'Sugeffekt', water: 'Moppnivå', passes: 'Antal gånger', routines: 'Rutiner',
+    startHome: 'Städa hela hemmet', startRooms: (n) => `Städa ${n} rum`, pickRooms: 'Välj rummen som ska städas', startZone: 'Städa den här zonen',
+    drawZone: 'Rita en rektangel på kartan', smallZone: 'Rita en större rektangel', startGoto: 'Gå till den här platsen', pickSpot: 'Tryck på en plats på kartan',
+    pause: 'Paus', resume: 'Fortsätt', stop: 'Stoppa', toDock: 'Tillbaka till dockan', confirm: 'Tryck igen för att bekräfta', rotate: 'Rotera', noMap: 'Ingen karta tillgänglig', loading: 'Laddar kartan…',
+    busy: 'Du kan starta en ny städning när den här är klar.', needDock: 'Roboten måste stå i dockan.', calibrate: 'Skicka roboten till dockan en gång, så att kortet kan rikta in kartan.',
+    dockEmpty: 'Töm behållaren', dockWash: 'Tvätta moppen', dockDry: 'Torka moppen', left: (t) => `${t} kvar`, clean: 'Renvattentank', dirty: 'Smutsvattentank', ok: 'OK', cleanBad: 'Tom eller saknas', dirtyBad: 'Full eller saknas',
+    parts: { main: 'Huvudborste', side: 'Sidoborste', filter: 'Filter', sensors: 'Sensorer', strainer: 'Sil i dockan' }, hoursLeft: (h) => `Ungefär ${h} h kvar`, usesLeft: (h) => `Ungefär ${h} användningar kvar`, due: 'Dags nu', reset: 'Återställ',
+    lastTime: 'Senaste städningens tid', lastArea: 'Senaste städningens yta', total: 'Totalt', cleans: (n) => `${n} städningar`,
+    locate: 'Hitta roboten', volume: 'Volym', remote: 'Fjärrkontroll', remoteEye: 'Håll ett öga på roboten för att undvika skador.', drive: 'Börja köra', driveEnd: 'Sluta köra', driveWait: 'Förbereder…', driveHold: 'Håll en knapp intryckt för att köra. Släpp för att stanna.',
+    driveOut: 'Roboten kör ut ur dockan själv.', driveDry: 'Detta stoppar torkningen av moppen.', driveNo: 'Inte tillgängligt just nu.', spot: 'Punktstädning', dir: { up: 'Framåt', left: 'Sväng vänster', right: 'Sväng höger', round: 'Vänd' },
+    sent: 'Skickat till roboten', failed: 'Roboten accepterade det inte', notFound: 'Välj en dammsugare från Roborock-integrationen.', offline: 'Inte nåbar',
+    form: { entity: 'Dammsugare', name: 'Namn', rotation: 'Kartrotation', remote_control: 'Fjärrkontroll (experimentell)' }, formHelp: { remote_control: 'Kör roboten för hand. Testad på endast en modell. Håll dig nära roboten.' },
+  },
+  da: {
+    tabs: { clean: 'Rengør', dock: 'Dok', care: 'Vedligehold', more: 'Mere' },
+    modes: { home: 'Hele hjemmet', rooms: 'Rum', zone: 'Zone', goto: 'Gå til' },
+    mode: 'Rengøringstilstand', suction: 'Sugeeffekt', water: 'Moppeniveau', passes: 'Antal gange', routines: 'Rutiner',
+    startHome: 'Rengør hele hjemmet', startRooms: (n) => `Rengør ${n} rum`, pickRooms: 'Vælg de rum, der skal rengøres', startZone: 'Rengør denne zone',
+    drawZone: 'Tegn et rektangel på kortet', smallZone: 'Tegn et større rektangel', startGoto: 'Gå til dette sted', pickSpot: 'Tryk på et sted på kortet',
+    pause: 'Pause', resume: 'Fortsæt', stop: 'Stop', toDock: 'Tilbage til dokken', confirm: 'Tryk igen for at bekræfte', rotate: 'Rotér', noMap: 'Intet kort tilgængeligt', loading: 'Indlæser kortet…',
+    busy: 'Du kan starte en ny rengøring, når denne er færdig.', needDock: 'Robotten skal stå i dokken.', calibrate: 'Send robotten til dokken én gang, så kortet kan rettes ind.',
+    dockEmpty: 'Tøm beholderen', dockWash: 'Vask moppen', dockDry: 'Tør moppen', left: (t) => `${t} tilbage`, clean: 'Rentvandstank', dirty: 'Snavsetvandstank', ok: 'OK', cleanBad: 'Tom eller mangler', dirtyBad: 'Fuld eller mangler',
+    parts: { main: 'Hovedbørste', side: 'Sidebørste', filter: 'Filter', sensors: 'Sensorer', strainer: 'Si i dokken' }, hoursLeft: (h) => `Cirka ${h} t tilbage`, usesLeft: (h) => `Cirka ${h} anvendelser tilbage`, due: 'På tide nu', reset: 'Nulstil',
+    lastTime: 'Seneste rengørings varighed', lastArea: 'Seneste rengørings areal', total: 'I alt', cleans: (n) => `${n} rengøringer`,
+    locate: 'Find robotten', volume: 'Lydstyrke', remote: 'Fjernbetjening', remoteEye: 'Hold øje med robotten for at undgå skader.', drive: 'Start kørsel', driveEnd: 'Stop kørsel', driveWait: 'Gør klar…', driveHold: 'Hold en knap nede for at køre. Slip for at stoppe.',
+    driveOut: 'Robotten kører selv ud af dokken.', driveDry: 'Dette stopper tørringen af moppen.', driveNo: 'Ikke tilgængelig lige nu.', spot: 'Punktrengøring', dir: { up: 'Fremad', left: 'Drej til venstre', right: 'Drej til højre', round: 'Vend om' },
+    sent: 'Sendt til robotten', failed: 'Robotten accepterede det ikke', notFound: 'Vælg en støvsuger fra Roborock-integrationen.', offline: 'Kan ikke nås',
+    form: { entity: 'Støvsuger', name: 'Navn', rotation: 'Kortrotation', remote_control: 'Fjernbetjening (eksperimentel)' }, formHelp: { remote_control: 'Styr robotten manuelt. Testet på kun én model. Bliv ved robotten.' },
+  },
+  ru: {
+    tabs: { clean: 'Уборка', dock: 'База', care: 'Обслуживание', more: 'Ещё' },
+    modes: { home: 'Весь дом', rooms: 'Комнаты', zone: 'Зона', goto: 'Перейти' },
+    mode: 'Режим уборки', suction: 'Всасывание', water: 'Уровень мойки', passes: 'Проходы', routines: 'Сценарии',
+    startHome: 'Убрать весь дом', startRooms: (n) => `Убрать ${n} ${ruPl(n, 'комнату', 'комнаты', 'комнат')}`, pickRooms: 'Выберите комнаты для уборки', startZone: 'Убрать эту зону',
+    drawZone: 'Нарисуйте прямоугольник на карте', smallZone: 'Нарисуйте прямоугольник побольше', startGoto: 'Перейти в эту точку', pickSpot: 'Коснитесь точки на карте',
+    pause: 'Пауза', resume: 'Продолжить', stop: 'Стоп', toDock: 'Вернуться на базу', confirm: 'Нажмите ещё раз для подтверждения', rotate: 'Повернуть', noMap: 'Карта недоступна', loading: 'Загрузка карты…',
+    busy: 'Вы сможете начать новую уборку, когда эта закончится.', needDock: 'Робот должен быть на базе.', calibrate: 'Отправьте робота на базу один раз, чтобы карточка выровняла карту.',
+    dockEmpty: 'Опустошить контейнер', dockWash: 'Помыть швабру', dockDry: 'Высушить швабру', left: (t) => `Осталось ${t}`, clean: 'Бак чистой воды', dirty: 'Бак грязной воды', ok: 'OK', cleanBad: 'Пуст или отсутствует', dirtyBad: 'Полон или отсутствует',
+    parts: { main: 'Основная щётка', side: 'Боковая щётка', filter: 'Фильтр', sensors: 'Датчики', strainer: 'Фильтр базы' }, hoursLeft: (h) => `Осталось примерно ${h} ч`, usesLeft: (h) => `Осталось примерно ${h} ${ruPl(h, 'использование', 'использования', 'использований')}`, due: 'Пора', reset: 'Сбросить',
+    lastTime: 'Длительность последней уборки', lastArea: 'Площадь последней уборки', total: 'Всего', cleans: (n) => `${n} ${ruPl(n, 'уборка', 'уборки', 'уборок')}`,
+    locate: 'Найти робота', volume: 'Громкость', remote: 'Пульт', remoteEye: 'Чтобы избежать повреждений, следите за роботом.', drive: 'Начать управление', driveEnd: 'Остановить управление', driveWait: 'Подготовка…', driveHold: 'Удерживайте кнопку для движения. Отпустите, чтобы остановить.',
+    driveOut: 'Робот сам выезжает с базы.', driveDry: 'Это прекращает сушку швабры.', driveNo: 'Сейчас недоступно.', spot: 'Точечная уборка', dir: { up: 'Вперёд', left: 'Налево', right: 'Направо', round: 'Развернуться' },
+    sent: 'Отправлено роботу', failed: 'Робот не принял команду', notFound: 'Выберите пылесос из интеграции Roborock.', offline: 'Недоступен',
+    form: { entity: 'Пылесос', name: 'Имя', rotation: 'Поворот карты', remote_control: 'Пульт (экспериментально)' }, formHelp: { remote_control: 'Управлять роботом вручную. Протестировано на одной модели. Будьте рядом с роботом.' },
+  },
+  ja: {
+    tabs: { clean: '掃除', dock: 'ドック', care: 'メンテナンス', more: 'その他' },
+    modes: { home: '家全体', rooms: '部屋', zone: 'ゾーン', goto: '移動' },
+    mode: '掃除モード', suction: '吸引力', water: '水量', passes: '回数', routines: 'ルーティン',
+    startHome: '家全体を掃除', startRooms: (n) => `${n}部屋を掃除`, pickRooms: '掃除する部屋を選択', startZone: 'このゾーンを掃除',
+    drawZone: 'マップ上に長方形を描く', smallZone: 'もっと大きい長方形を描く', startGoto: 'この地点へ移動', pickSpot: 'マップ上の地点をタップ',
+    pause: '一時停止', resume: '再開', stop: '停止', toDock: 'ドックに戻る', confirm: 'もう一度タップして確定', rotate: '回転', noMap: 'マップがありません', loading: 'マップを読み込み中…',
+    busy: 'この掃除が終わると、次の掃除を開始できます。', needDock: 'ロボットはドックにある必要があります。', calibrate: '一度ロボットをドックに戻すと、カードがマップを合わせられます。',
+    dockEmpty: 'ゴミを排出', dockWash: 'モップを洗浄', dockDry: 'モップを乾燥', left: (t) => `残り${t}`, clean: 'きれいな水タンク', dirty: '汚れた水タンク', ok: 'OK', cleanBad: '空または未装着', dirtyBad: '満タンまたは未装着',
+    parts: { main: 'メインブラシ', side: 'サイドブラシ', filter: 'フィルター', sensors: 'センサー', strainer: 'ドックのフィルター' }, hoursLeft: (h) => `残り約${h}時間`, usesLeft: (h) => `残り約${h}回`, due: '交換時期', reset: 'リセット',
+    lastTime: '前回の掃除時間', lastArea: '前回の掃除面積', total: '合計', cleans: (n) => `${n}回`,
+    locate: 'ロボットを探す', volume: '音量', remote: 'リモコン', remoteEye: '破損を防ぐため、ロボットから目を離さないでください。', drive: '操作を開始', driveEnd: '操作を終了', driveWait: '準備中…', driveHold: 'ボタンを押している間だけ動きます。離すと停止します。',
+    driveOut: 'ロボットは自動でドックから出ます。', driveDry: 'モップの乾燥が停止します。', driveNo: '現在は利用できません。', spot: 'スポット掃除', dir: { up: '前進', left: '左に回転', right: '右に回転', round: '方向転換' },
+    sent: 'ロボットに送信しました', failed: 'ロボットが受け付けませんでした', notFound: 'Roborock統合から掃除機を選択してください。', offline: '接続できません',
+    form: { entity: '掃除機', name: '名前', rotation: 'マップの回転', remote_control: 'リモコン（実験的）' }, formHelp: { remote_control: 'ロボットを手動で操作します。1機種のみでテスト済み。ロボットのそばにいてください。' },
+  },
 };
+TEXT.no = TEXT.nn = TEXT.nb; // Home Assistant uses nb for Norwegian; accept no/nn too
 const texts = (hass) => TEXT[(hass?.language || 'en').slice(0, 2)] || TEXT.en;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const NONE = ['unknown', 'unavailable', undefined, null, ''];
@@ -65,7 +197,45 @@ const MM = 50, PX = 4;
 const rgb = (r, g, b) => (r << 16) | (g << 8) | b;
 const ROOM_RGB = [[240, 178, 122], [133, 193, 233], [217, 136, 128], [52, 152, 219], [205, 97, 85], [243, 156, 18], [88, 214, 141], [245, 176, 65], [252, 212, 81], [72, 201, 176], [84, 153, 199], [133, 193, 233], [245, 176, 65], [82, 190, 128], [72, 201, 176], [165, 105, 189]];
 const WALLS = new Set([rgb(93, 109, 126), rgb(100, 196, 254)]), CARPET = rgb(169, 247, 169);
-const PALETTE = [[111, 166, 233], [216, 127, 98], [38, 207, 197], [226, 178, 78], [158, 134, 214], [126, 190, 110]];
+const PALETTE = [[98, 155, 227], [193, 113, 89], [13, 180, 176], [223, 171, 75], [140, 118, 189], [112, 170, 98], [221, 120, 159], [152, 177, 62], [62, 168, 122], [155, 72, 168]];
+// Give each room a palette colour so that no two touching rooms share one. Builds the adjacency graph from the
+// map pixels, then greedily colours high-degree rooms first: a colour no neighbour uses and, while they last, one
+// not yet used anywhere (so up to ten rooms stay all-distinct); failing that, the one furthest from its neighbours'.
+const pdist = (i, j) => { const a = PALETTE[i], b = PALETTE[j]; return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2; };
+function roomColours(m, rooms) {
+  const { w, h, id } = m, ids = rooms.map(([n]) => n), adj = new Map(ids.map((n) => [n, new Set()]));
+  for (let y = 0, n = 0; y < h; y++) for (let k = 0; k < w; k++, n++) {
+    const a = id[n]; if (!a || !adj.has(a)) continue;
+    const b = k + 1 < w ? id[n + 1] : 0, d = y + 1 < h ? id[n + w] : 0;
+    if (b && b !== a && adj.has(b)) { adj.get(a).add(b); adj.get(b).add(a); }
+    if (d && d !== a && adj.has(d)) { adj.get(a).add(d); adj.get(d).add(a); }
+  }
+  const order = [...ids].sort((p, q) => adj.get(q).size - adj.get(p).size), chosen = new Map(), usedGlobal = new Set();
+  for (const n of order) {
+    const nb = new Set([...adj.get(n)].map((o) => chosen.get(o)).filter((x) => x !== undefined));
+    let pick = -1;
+    for (let i = 0; i < PALETTE.length && pick < 0; i++) if (!usedGlobal.has(i) && !nb.has(i)) pick = i;
+    if (pick < 0) { let far = -1; for (let i = 0; i < PALETTE.length; i++) { if (nb.has(i)) continue; let near = Infinity; for (const c of nb) near = Math.min(near, pdist(i, c)); if (near > far) { far = near; pick = i; } } }
+    if (pick < 0) { let far = -1; for (let i = 0; i < PALETTE.length; i++) { let near = Infinity; for (const c of nb) near = Math.min(near, pdist(i, c)); if (near > far) { far = near; pick = i; } } }
+    chosen.set(n, pick); usedGlobal.add(pick);
+  }
+  const cmap = {}; for (const n of ids) cmap[n] = PALETTE[chosen.has(n) ? chosen.get(n) : ids.indexOf(n) % PALETTE.length]; return cmap;
+}
+// `colors:` config override. Key: a room number, or a room's name (as the Roborock app shows it), case/accents ignored.
+// Value: a hex string ("#rgb"/"#rrggbb"), [r,g,b], or a palette name (blue coral teal gold purple green rose olive jade plum).
+const NAMED = { blue: PALETTE[0], coral: PALETTE[1], teal: PALETTE[2], gold: PALETTE[3], purple: PALETTE[4], green: PALETTE[5], rose: PALETTE[6], olive: PALETTE[7], jade: PALETTE[8], plum: PALETTE[9] };
+const hexRGB = (s) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(s).trim()); if (!m) return null; let h = m[1]; if (h.length === 3) h = h.split('').map((x) => x + x).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const toRGB = (v) => (Array.isArray(v) && v.length === 3 && v.every((n) => n >= 0 && n <= 255)) ? v : (NAMED[String(v).trim().toLowerCase()] || hexRGB(v));
+const norm = (s) => String(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function applyOverrides(cmap, rooms, colors) {
+  if (!colors) return cmap; const byName = {}; for (const [n, name] of rooms) byName[norm(name)] = n;
+  for (const key of Object.keys(colors)) { const num = /^\d+$/.test(String(key).trim()) ? +key : byName[norm(key)], c = toRGB(colors[key]); if (num && c) cmap[num] = c; }
+  return cmap;
+}
+const toHex = (c) => '#' + c.map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+// Words for the in-card colour picker (More tab), kept apart from TEXT; falls back to English.
+const COL = { en: { t: 'Map colours', r: 'Reset colours' }, pt: { t: 'Cores do mapa', r: 'Repor cores' }, fr: { t: 'Couleurs de la carte', r: 'Réinitialiser les couleurs' }, es: { t: 'Colores del mapa', r: 'Restablecer colores' }, de: { t: 'Kartenfarben', r: 'Farben zurücksetzen' }, nb: { t: 'Kartfarger', r: 'Nullstill farger' }, sv: { t: 'Kartfärger', r: 'Återställ färger' }, da: { t: 'Kortfarver', r: 'Nulstil farver' }, ru: { t: 'Цвета карты', r: 'Сбросить цвета' }, ja: { t: 'マップの色', r: '色をリセット' } };
+COL.no = COL.nn = COL.nb;
 
 // Remote control: metres per second forwards, radians per second (positive = left) and the longest one press lasts in ms. Each command lasts STEP ms
 // and is repeated every BEAT ms while the button is held, so the robot stops by itself soon after the last one, also when the connection drops.
@@ -117,6 +287,7 @@ button:focus-visible,input:focus-visible,.wheel g:focus-visible .pad{outline:2px
 .row{display:flex;align-items:center;gap:12px;min-height:50px;width:100%;font-size:14.5px;text-align:left}.row+.row{border-top:1px solid var(--line)}.row>span{flex:1;min-width:0}.row:has(.bar){padding:10px 0}.row .bar{margin:6px 0 4px}.row small{display:block;font-size:12.5px;opacity:.7}.row em{font-style:normal;font-size:13px;opacity:.8}.row.bad em{color:var(--bad);opacity:1}.box.rows{padding:0 14px}
 .sw{flex:none;width:50px;height:30px;border-radius:15px;background:color-mix(in srgb,var(--primary-text-color) 25%,transparent);position:relative}.sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}.sw.on{background:var(--on)}.sw.on::after{left:22px}
 .big{width:40px;height:30px;opacity:.75}.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nums div{background:var(--soft);border-radius:12px;padding:12px;font-size:12.5px}.nums b{display:block;font-size:22px;font-weight:600}
+.crow input[type=color]{flex:none;width:46px;height:30px;padding:0;border:none;border-radius:8px;background:none;cursor:pointer}.crow input[type=color]::-webkit-color-swatch{border:none;border-radius:8px}.crow input[type=color]::-webkit-color-swatch-wrapper{padding:0}.crow input[type=color]::-moz-color-swatch{border:none;border-radius:8px}.colreset{justify-content:center;color:var(--on);font-weight:600}
 input[type=range]{width:100%;height:32px;accent-color:var(--on);margin:0}
 .wheel{display:block;width:min(100%,300px);height:auto;margin:6px auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.wheel g{cursor:pointer;outline:none}.pad{fill:color-mix(in srgb,var(--primary-text-color) 14%,transparent)}.held .pad{fill:var(--on)}.wheel.dis{opacity:.35}.wheel.dis g{cursor:default}
 .toast{position:sticky;bottom:16px;height:0;z-index:2;pointer-events:none}.toast span{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:100%;padding:10px 16px;border-radius:20px;background:var(--primary-text-color);color:var(--card-background-color,#fff);font-size:13.5px;text-align:center}.toast.bad span{background:var(--bad);color:#fff}
@@ -147,11 +318,16 @@ class RoborockAppCard extends HTMLElement {
     Object.assign(this, { _tab: 'clean', _kind: 'home', _picked: [], _zone: null, _spot: null, _passes: 1, _remote: false, _maps: null, _base: null, _map: null, _url: null, _found: null, _sig: null });
     let kept = {}; try { kept = JSON.parse(localStorage.getItem(this._store) || '{}'); } catch { /* private mode */ }
     this._turns = kept.turns ?? (Number(config.rotation) || 0) / 90; this._origin = kept.origin || null;
+    this._colors = kept.colors && typeof kept.colors === 'object' ? kept.colors : {}; // per-device room colour picks
     if (!this.shadowRoot) this._setUp();
     if (this._hass) this.hass = this._hass;
   }
   get _store() { return `roborock-app-card:${this._config.entity}`; }
-  _keep() { try { localStorage.setItem(this._store, JSON.stringify({ turns: this._turns, origin: this._origin })); } catch { /* private mode */ } }
+  _keep() { try { localStorage.setItem(this._store, JSON.stringify({ turns: this._turns, origin: this._origin, colors: this._colors })); } catch { /* private mode */ } }
+  // Map-colour picker. Live preview recolours only the canvas (no DOM rebuild, so the open picker stays put); commit saves.
+  _pickColor(room, hex) { const c = toRGB(hex); if (!c || !room) return; this._colors[room] = hex; if (this._map?.cmap) { this._map.cmap[room] = c; this._paint(); } }
+  _saveColor(room, hex) { this._pickColor(room, hex); this._keep(); this.shadowRoot?.querySelector('button[data-a="colreset"]')?.removeAttribute('disabled'); }
+  _resetColors() { this._colors = {}; this._keep(); this._turn(); this._render(); }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
@@ -159,8 +335,9 @@ class RoborockAppCard extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' }), driving = (e) => e.target.closest?.('[data-dir]');
     root.addEventListener('click', (e) => this._click(e));
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) root.addEventListener(ev, (e) => { if (e.target.tagName === 'CANVAS') this._draw(ev, e); });
-    root.addEventListener('input', (e) => { if (e.target.type === 'range') { this._drag = true; root.querySelector('.vol').textContent = e.target.value; } });
-    root.addEventListener('change', (e) => { if (e.target.type === 'range') { this._drag = false; this._call('number', 'set_value', { entity_id: this._id('volume'), value: Number(e.target.value) }); } });
+    root.addEventListener('input', (e) => { if (e.target.type === 'range') { this._drag = true; root.querySelector('.vol').textContent = e.target.value; } else if (e.target.type === 'color') { this._pick = true; this._pickColor(Number(e.target.dataset.room), e.target.value); } });
+    root.addEventListener('change', (e) => { if (e.target.type === 'range') { this._drag = false; this._call('number', 'set_value', { entity_id: this._id('volume'), value: Number(e.target.value) }); } else if (e.target.type === 'color') this._saveColor(Number(e.target.dataset.room), e.target.value); });
+    root.addEventListener('focusout', (e) => { if (e.target.type === 'color') { this._pick = false; if (this._late) { this._late = false; this._render(); } } });
     root.addEventListener('pointerdown', (e) => { const g = driving(e); if (g && (e.pointerType !== 'mouse' || e.button === 0)) { e.preventDefault(); this._press(g.dataset.dir); } });
     root.addEventListener('keydown', (e) => { const g = driving(e); if (g && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) this._press(g.dataset.dir); } });
     root.addEventListener('contextmenu', (e) => { if (e.target.closest?.('.wheel')) e.preventDefault(); });
@@ -188,7 +365,7 @@ class RoborockAppCard extends HTMLElement {
     }
     if (this._found && !this._maps && !this._asking && !OFFLINE.includes(this._state())) this._askMaps();
     const sig = [hass.language, ...(this._found?.watch || []).map((e) => `${hass.states[e]?.state}`), hass.states[this._config.entity]?.attributes.fan_speed].join('|');
-    if (sig !== this._sig && !this._drag) { this._sig = sig; this._render(); }
+    if (sig !== this._sig && !this._drag && !this._pick) { this._sig = sig; this._render(); } else if (sig !== this._sig) { this._sig = sig; if (this._pick) this._late = true; }
   }
   // The vacuum's own device and its dock, a second device whose identifier is the vacuum's plus "_dock".
   _find() {
@@ -266,6 +443,8 @@ class RoborockAppCard extends HTMLElement {
       m = next;
     }
     if (this._map && (this._map.w !== m.w || this._map.h !== m.h)) this._zone = this._spot = null;
+    m.cmap = applyOverrides(roomColours(m, this._rooms), this._rooms, this._config.colors);
+    for (const n in this._colors) { const c = toRGB(this._colors[n]); if (c) m.cmap[n] = c; } // per-device picks win
     this._map = m;
   }
   _paint() {
@@ -275,7 +454,7 @@ class RoborockAppCard extends HTMLElement {
       const k = m.kind[n]; if (!k) continue; o[i + 3] = 255;
       if (k === 2) { o[i] = 90; o[i + 1] = 88; o[i + 2] = 88; continue; }
       if (k === 4) { o[i] = m.px[i]; o[i + 1] = m.px[i + 1]; o[i + 2] = m.px[i + 2]; o[i + 3] = m.px[i + 3]; continue; }
-      const c = PALETTE[order.get(m.id[n]) % PALETTE.length], dim = pick && !this._picked.includes(m.id[n]) ? 0.45 : 1; for (let j = 0; j < 3; j++) o[i + j] = (c[j] - (k === 3 ? 44 : 0)) * dim;
+      const c = (m.cmap && m.cmap[m.id[n]]) || PALETTE[order.get(m.id[n]) % PALETTE.length], dim = pick && !this._picked.includes(m.id[n]) ? 0.45 : 1; for (let j = 0; j < 3; j++) o[i + j] = (c[j] - (k === 3 ? 44 : 0)) * dim;
     }
     x.putImageData(im, 0, 0);
     const shown = cv.clientWidth || m.w, unit = m.w / shown, f = 12 * unit; this._labels = [];
@@ -352,6 +531,7 @@ class RoborockAppCard extends HTMLElement {
       dock: () => this._driveEnd().then(() => this._call('vacuum', 'return_to_base', me)), spot: () => this._driveEnd().then(() => this._call('vacuum', 'clean_spot', me)),
       remote: () => { this._remote = !this._remote; if (!this._remote) this._driveEnd(); this._render(); },
       drive: () => this._driveStart(), driveEnd: () => this._driveEnd(),
+      colreset: () => this._resetColors(),
     }[a]; run?.();
   }
 
@@ -439,7 +619,9 @@ class RoborockAppCard extends HTMLElement {
     };
     const more = () => {
       if (this._remote) return `<div><button class="mini rot" style="margin:0" data-a="remote">${ICON.back}${t.remote}</button></div>${remote()}`; const vol = this._num('volume'), flips = flip('dnd') + flip('offPeak');
-      return `<div class="box rows">${this._config.remote_control ? `<button class="row" data-a="remote" ${dead || active ? 'disabled' : ''}>${ICON.remote}<span>${t.remote}</span>${ICON.next}</button>` : ''}<button class="row" data-a="locate" ${dead}>${ICON.locate}<span>${t.locate}</span></button></div>${vol !== null ? `<div class="box"><div class="lab">${t.volume} <b class="vol">${vol}</b></div><input type="range" min="0" max="100" value="${vol}" aria-label="${t.volume}" ${dead}></div>` : ''}${flips ? `<div class="box rows">${flips}</div>` : ''}`;
+      const lc = (this._hass?.language || 'en').slice(0, 2), ct = COL[lc] || COL.en, rooms = this._map?.cmap ? this._rooms : [];
+      const colbox = rooms.length ? `<div class="lab">${ct.t}</div><div class="box rows">${rooms.map(([n, name]) => `<label class="row crow"><span>${esc(name)}</span><input type="color" data-room="${n}" value="${toHex(this._map.cmap[n] || PALETTE[0])}" aria-label="${esc(name)}"></label>`).join('')}<button class="row colreset" data-a="colreset" ${Object.keys(this._colors).length ? '' : 'disabled'}><span>${ct.r}</span></button></div>` : '';
+      return `<div class="box rows">${this._config.remote_control ? `<button class="row" data-a="remote" ${dead || active ? 'disabled' : ''}>${ICON.remote}<span>${t.remote}</span>${ICON.next}</button>` : ''}<button class="row" data-a="locate" ${dead}>${ICON.locate}<span>${t.locate}</span></button></div>${vol !== null ? `<div class="box"><div class="lab">${t.volume} <b class="vol">${vol}</b></div><input type="range" min="0" max="100" value="${vol}" aria-label="${t.volume}" ${dead}></div>` : ''}${flips ? `<div class="box rows">${flips}</div>` : ''}${colbox}`;
     };
     const tabs = ['clean', ...(['dockEmpty', 'dockWash', 'dockDry', 'cleanTank', 'dirtyTank'].some((k) => this._id(k)) ? ['dock'] : []), 'care', 'more'], tab = tabs.includes(this._tab) ? this._tab : 'clean', bat = parseFloat(this._hass.states[f.battery]?.state);
     const errs = ['error', 'dockError'].filter((k) => !NONE.includes(this._s(k)) && !['none', 'ok'].includes(this._s(k))).map((k) => esc(this._say(this._id(k)))), bits = [];
