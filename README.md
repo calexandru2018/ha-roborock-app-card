@@ -53,9 +53,11 @@ The card picks its language from Home Assistant automatically (`hass.language`) 
 - **Your room names** come straight from the robot, i.e. whatever you named each room in the Roborock app — in your language, whatever it is.
 - **Robot states and options** (docked, charging, fan speeds, mop modes…) use **Home Assistant's own translations**, so they appear in your HA language.
 - **Numbers, areas and times** are formatted for your locale.
-- **The card's own words** (tab names, button labels) are translated per language. Currently included: **English** and **Portuguese**. Any other language falls back to **English** for these few words only — everything above is still in your language.
+- **The card's own words** (tab names, button labels) are translated per language. Included: **English, Portuguese, French, Spanish, German, Norwegian (Bokmål), Swedish, Danish, Russian, Japanese**. Any other language falls back to **English** for these few words only — everything above is still in your language.
 
-Want another language? The card's words live in one `TEXT` table near the top of `dist/roborock-app-card.js` (about 80 short strings). Copy the `en` block, translate it under your two‑letter code (e.g. `fr`, `de`), and open a pull request — contributions and corrections are welcome.
+> The non-English, non-Portuguese translations are a first pass and may read awkwardly in places. Corrections from native speakers are very welcome — please open an issue or PR.
+
+Want another language, or a fix? The card's words live in one `TEXT` table near the top of `dist/roborock-app-card.js` (about 80 short strings). Copy the `en` block, translate it under your two‑letter code (e.g. `it`, `nl`), and open a pull request.
 
 ### Remote control (experimental)
 
