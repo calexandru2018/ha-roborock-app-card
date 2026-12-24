@@ -40,7 +40,7 @@ remote_control: false  # optional, experimental
 
 - **Zones and "Go to"** need the robot to have been in its dock once while the card was open. That is when the card lines up the picture with the robot's coordinates.
 - **Settings apply straight away.** Mode, suction and mop level are the robot's current settings, not only for the next clean.
-- **Rooms with the same colour:** the integration repeats some colours in homes with more than ten rooms. Such rooms are picked by name, not on the map.
+- **Rooms with the same colour:** the card colours rooms from a palette of ten, so homes with more than ten rooms repeat a colour. Such rooms are picked by name, not on the map.
 - **Order:** rooms are sent in the order you pick them, but the robot may follow its own.
 
 ### Remote control (experimental)

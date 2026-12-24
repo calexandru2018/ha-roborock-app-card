@@ -3,7 +3,7 @@
  * It finds every entity from the vacuum you choose and shows only what the robot offers. No scripts or helpers needed.
  * Not affiliated with Roborock. MIT licence.
  */
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 // Words Home Assistant does not provide. States and options are translated by Home Assistant itself (hass.formatEntityState).
 const TEXT = {
@@ -65,7 +65,7 @@ const MM = 50, PX = 4;
 const rgb = (r, g, b) => (r << 16) | (g << 8) | b;
 const ROOM_RGB = [[240, 178, 122], [133, 193, 233], [217, 136, 128], [52, 152, 219], [205, 97, 85], [243, 156, 18], [88, 214, 141], [245, 176, 65], [252, 212, 81], [72, 201, 176], [84, 153, 199], [133, 193, 233], [245, 176, 65], [82, 190, 128], [72, 201, 176], [165, 105, 189]];
 const WALLS = new Set([rgb(93, 109, 126), rgb(100, 196, 254)]), CARPET = rgb(169, 247, 169);
-const PALETTE = [[111, 166, 233], [216, 127, 98], [38, 207, 197], [226, 178, 78], [158, 134, 214], [126, 190, 110]];
+const PALETTE = [[98, 155, 227], [193, 113, 89], [13, 180, 176], [223, 171, 75], [140, 118, 189], [112, 170, 98], [221, 120, 159], [152, 177, 62], [62, 168, 122], [155, 72, 168]];
 
 // Remote control: metres per second forwards, radians per second (positive = left) and the longest one press lasts in ms. Each command lasts STEP ms
 // and is repeated every BEAT ms while the button is held, so the robot stops by itself soon after the last one, also when the connection drops.
